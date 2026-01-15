@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Backbone.js Todo Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Minimal styling just to make it pleasant -->
+  <style>
+    #apiUrl { width:500px; }
+    #apiCredentials { width:500px; }
+    #token { width:500px; display:none; padding:10px; background-color: aquamarine; }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">  
+    <div class="form-group">
+        <label for="apiUrl">API URL:</label><br />
+        <input type="url" id="apiUrl" placeholder="https://localhost:443/slmobileApi/" value="https://localhost:443/slmobileApi/"><br />
+    </div>
+    <br />
+    <div class="form-group">
+        <label for="apiCredentials">API Credentials (JSON):</label><br />
+        <textarea id="apiCredentials" placeholder='{"UserName": "eeAPI", "AppKey": "TEST2", "Password": "$electLine"}'>{"UserName": "eeAPI", "AppKey": "TEST2", "Password": "$electLine"}</textarea><br />
+    </div>
+    <br />
+    <button id="login">Login</button>
+    <br />
+    <p id="token"></p>
+  </div>
+
+  <!-- Dependencies: jQuery, Underscore, Backbone (order matters) -->
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/underscore@1.13.6/underscore-min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/backbone@1.5.0/backbone-min.js"></script>
+
+  <script>
+
+        function getHeader(token) {
+            return {
+                'AUTHORIZATION': 'LoginId ' + token,
+                'ACCEPT': 'application/json',
+                'Content-Type': 'application/json'
+            };
+        }
+
+        async function makeRequest(url, options) {            
+            return fetch(url, options);
+        }
+
+        async function sendLogin() {
+            const apiUrl = document.getElementById('apiUrl').value;
+            const apiCredentialsText = document.getElementById('apiCredentials').value;
+          
+            // Validierung
+            if (!apiUrl || !apiCredentialsText) {
+                alert('Bitte alle Pflichtfelder ausfüllen!', true);
+                return;
+            }
+
+            let apiCredentials = JSON.parse(apiCredentialsText);
+                        
+            try {
+                // Schritt 1: Login (immer POST)
+                const loginResponse = await makeRequest(apiUrl + 'Login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(apiCredentials)
+                });
+                if (!loginResponse.ok) { throw new Error(`Login fehlgeschlagen: ${loginResponse.status} ${loginResponse.statusText}`);  }
+                const loginData = await loginResponse.json();                
+                if (!loginData.AccessToken) { throw new Error('Kein AccessToken in der Login-Antwort erhalten'); }
+                return loginData.AccessToken;
+            } catch (error) {
+                console.log(error)
+            } 
+    }
+
+        
+
+     const AppView = Backbone.View.extend({
+      el: "#app",
+
+      events: {
+        "click #login": "login"
+      },
+
+      initialize() {
+        this.render();
+      },
+
+      login(e) {
+        (async  () => {
+            this.token = await sendLogin();
+            this.render();
+        })();       
+      },
+
+      render() {
+        console.log(this.token);
+        if(this.token != undefined) {
+            $("#token").text(this.token);
+            $("#token").show();
+        }
+        
+      }
+    });
+
+    // --- Kick things off ---
+    $(function () {
+      new AppView();
+    });
+  </script>
+</body>
+</html>
